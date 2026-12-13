@@ -1,3 +1,6 @@
+## 2.12.20
+- Fixed: the Tennis Ball no longer blinks out of your hotbar and inventory every few minutes. It now only leaves the list for the instant the game autosaves.
+
 ## 2.12.19
 - When you sit, the fox pounces up onto your head and curls up there. It has its own sounds: chirpy yips when it answers a bark and a soft coo when petted.
 - Fixed: the pets menu no longer runs off the bottom of the screen the first time it is opened.

@@ -6,7 +6,7 @@ extends Node
 # its colours. Your choices are shared through the Steam lobby, so other players who have this mod
 # see your pet exactly as you made it. Players without the mod do not see pets. Works on any server.
 
-const VERSION = "2.12.19"
+const VERSION = "2.12.20"
 const CONFIG_PATH = "user://etherpets.json"
 const OLD_CONFIG_PATH = "user://wolfpets.json" # from when it was Wolf Pets
 const SHADOW_PATH = "res://Scenes/Entities/Shadow/shadow.tscn"
@@ -208,6 +208,7 @@ var charging_since = -1      # ms when the mouse button went down with the ball 
 var told_no_mod = {}         # players without the mod, already told I'm holding nothing (see _hide_ball_from_others)
 var told_timer = 0.0
 var keep_timer = 0.0
+var autosave_timer = null    # the world's autosave timer once its timeout is routed through _autosave_without_ball
 var fetch_hint
 var charge_panel
 var charge_fill
@@ -1168,11 +1169,42 @@ func _keep_ball_item():
 	if hud != null and not world.empty():
 		want = hud.get("menu") != 3 # MENUS.ESC: its Save and Quit buttons save the game
 		var timer = world[0].get_node_or_null("autosave_timer")
-		if timer != null and not timer.is_stopped() and timer.time_left < 1.5:
-			want = false
+		if timer != null:
+			_hook_autosave(world[0], timer)
+			# only if the hook above isn't in place: take the ball out shortly before the autosave instead
+			if not _autosave_is_hooked(timer) and not timer.is_stopped() and timer.time_left < 1.5:
+				want = false
 	_set_ball_in_inventory(want)
 	if not _holding_ball():
 		charging_since = -1
+
+
+# The autosave writes the whole save in one go, before the game waits for anything. So the ball only has to be out of the
+# inventory for that one call, not for the seconds before it (which made it blink out of the hotbar every 5 minutes).
+func _autosave_is_hooked(timer):
+	return autosave_timer != null and is_instance_valid(autosave_timer) and autosave_timer == timer
+
+
+func _hook_autosave(world, timer):
+	if _autosave_is_hooked(timer):
+		return
+	if timer.is_connected("timeout", self, "_autosave_without_ball"):
+		autosave_timer = timer
+		return
+	if not timer.is_connected("timeout", world, "_on_autosave_timer_timeout"):
+		return
+	timer.disconnect("timeout", world, "_on_autosave_timer_timeout")
+	timer.connect("timeout", self, "_autosave_without_ball", [world])
+	autosave_timer = timer
+
+
+func _autosave_without_ball(world):
+	var had = _ball_entry_index() >= 0
+	_set_ball_in_inventory(false)
+	if is_instance_valid(world):
+		world._on_autosave_timer_timeout()
+	if had:
+		_set_ball_in_inventory(true)
 
 
 func _holding_ball():
